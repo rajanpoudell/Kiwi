@@ -3,13 +3,7 @@
   "functions": {
     "app/main.py": {
       "maxDuration": 300,
-      "includeFiles": "kaggle_worker/**"
+      "includeFiles": "{kaggle_worker/**,app/static/**}"
     }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/app/main.py"
-    }
-  ]
+  }
 }
