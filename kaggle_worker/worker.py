@@ -55,16 +55,35 @@ from fastapi.responses import JSONResponse, StreamingResponse
 # ---------------------------------------------------------------------------
 
 def _load_secrets_json() -> dict[str, Any]:
-    candidates = sorted(glob.glob("/kaggle/input/*/secrets.json"))
-    for path in candidates:
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict):
-                print(f"[worker] Loaded secrets from private dataset: {path}", flush=True)
-                return data
-        except Exception as exc:
-            print(f"[worker] Warning: failed reading {path}: {exc}", flush=True)
+    input_root = "/kaggle/input"
+    found_files: list[str] = []
+    if os.path.isdir(input_root):
+        for root, _dirs, files in os.walk(input_root):
+            for fname in files:
+                full = os.path.join(root, fname)
+                found_files.append(full)
+                if fname.lower() in {"secrets.json", "secrets.json.txt"}:
+                    try:
+                        with open(full, "r", encoding="utf-8-sig") as f:
+                            data = json.load(f)
+                        if isinstance(data, dict):
+                            print(f"[worker] Loaded secrets from private dataset: {full}", flush=True)
+                            return data
+                    except Exception as exc:
+                        print(f"[worker] Warning: failed reading {full}: {exc}", flush=True)
+    # Fallback: scan any small .json file containing WORKER_SHARED_SECRET
+    for full in found_files:
+        if full.lower().endswith(".json"):
+            try:
+                if os.path.getsize(full) <= 65_536:
+                    with open(full, "r", encoding="utf-8-sig") as f:
+                        data = json.load(f)
+                    if isinstance(data, dict) and data.get("WORKER_SHARED_SECRET"):
+                        print(f"[worker] Loaded secrets from JSON file: {full}", flush=True)
+                        return data
+            except Exception:
+                pass
+    print(f"[worker] Files visible under /kaggle/input: {found_files}", flush=True)
     return {}
 
 
