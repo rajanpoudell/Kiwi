@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: uncensored-ai-control-plane
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: KAGGLE_MACHINE_SHAPE
+        value: NvidiaTeslaT4
+      - key: AUTO_START_ON_LOGIN
+        value: "true"
+      - key: TAB_CLOSE_GRACE_SECONDS
+        value: "90"
+      - key: WORKER_IDLE_TIMEOUT_SECONDS
+        value: "300"
+      - key: DEFAULT_MODEL
+        value: kiwi_kiwi/Qwen3.8-abliterated-27b:q4k
+      - key: OWNER_USERNAME
+        sync: false
+      - key: OWNER_PASSWORD_HASH
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: WORKER_SHARED_SECRET
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: WORKER_PUBLIC_URL
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: KAGGLE_USERNAME
+        sync: false
+      - key: KAGGLE_KEY
+        sync: false
+      - key: KAGGLE_API_TOKEN
+        sync: false
+      - key: KAGGLE_KERNEL_SLUG
+        sync: false
+      - key: KAGGLE_SECRETS_DATASET
+        sync: false

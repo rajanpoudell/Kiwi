@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UncensoredAI — Private Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW (no GPU trigger before authentication) -->
+  <div id="login-view" class="login-shell">
+    <div class="login-card">
+      <div class="brand-mark">
+        <span class="brand-dot"></span>
+        <span>UncensoredAI</span>
+      </div>
+      <h1>Private Assistant</h1>
+      <p class="login-sub">Single-user workspace backed by MongoDB Atlas and on-demand Kaggle T4&nbsp;&times;&nbsp;2 GPU.</p>
+      <form id="login-form" autocomplete="on">
+        <label>
+          <span>Username</span>
+          <input id="login-username" type="text" name="username" required autocomplete="username" placeholder="admin" />
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="login-password" type="password" name="password" required autocomplete="current-password" placeholder="••••••••••••" />
+        </label>
+        <div id="login-error" class="error-banner hidden"></div>
+        <button id="login-submit" type="submit" class="btn-primary full-width">Sign in</button>
+      </form>
+      <p class="login-footnote">GPU stays completely off until you sign in.</p>
+    </div>
+  </div>
+
+  <!-- MAIN APP VIEW -->
+  <div id="app-view" class="app-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-mark">
+          <span class="brand-dot"></span>
+          <span>UncensoredAI</span>
+        </div>
+        <button id="new-chat-btn" class="btn-secondary small" title="New chat">+ New</button>
+      </div>
+
+      <div class="sidebar-search">
+        <input id="chat-search" type="search" placeholder="Search conversations..." />
+      </div>
+
+      <div id="conversation-list" class="conversation-list"></div>
+
+      <div class="sidebar-footer">
+        <button id="open-memories-btn" class="sidebar-action">
+          <span>Memories</span>
+          <span id="memory-count-badge" class="pill-count">0</span>
+        </button>
+        <button id="open-settings-btn" class="sidebar-action">Settings</button>
+        <button id="logout-btn" class="sidebar-action danger-text">Sign out</button>
+      </div>
+    </aside>
+
+    <!-- MAIN CHAT AREA -->
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebar-toggle" class="icon-btn mobile-only" title="Toggle sidebar" aria-label="Toggle sidebar">☰</button>
+          <div class="title-stack">
+            <div id="chat-title" class="chat-title">New chat</div>
+            <div id="chat-model-label" class="chat-subtitle">kiwi_kiwi/Qwen3.8-abliterated-27b:q4k</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="chat-memory-toggle" class="chip-btn active" title="Toggle long-term memory for this chat">
+            Memory: On
+          </button>
+
+          <div id="gpu-pill" class="gpu-pill offline" title="Kaggle GPU worker status">
+            <span class="status-dot"></span>
+            <span id="gpu-pill-text">Offline</span>
+            <span id="gpu-timer" class="gpu-timer"></span>
+          </div>
+
+          <button id="gpu-action-btn" class="btn-secondary small">Start GPU</button>
+        </div>
+      </header>
+
+      <!-- Live GPU banner when booting / error / countdown -->
+      <div id="gpu-banner" class="gpu-banner hidden">
+        <div class="gpu-banner-content">
+          <div id="gpu-banner-title" class="gpu-banner-title"></div>
+          <div id="gpu-banner-sub" class="gpu-banner-sub"></div>
+        </div>
+        <button id="gpu-banner-retry" class="btn-secondary small hidden">Retry Start</button>
+      </div>
+
+      <!-- Messages -->
+      <section id="messages-container" class="messages-container">
+        <div id="empty-state" class="empty-state">
+          <div class="empty-logo">UA</div>
+          <h2>Ready when your GPU is</h2>
+          <p id="empty-state-sub">Your conversations and cross-chat memories live safely in MongoDB Atlas. Closing this tab automatically powers down Kaggle to save your 30h/week quota.</p>
+          <div class="quick-prompts">
+            <button class="quick-prompt" data-prompt="Hey! What do you remember about me so far?">Check my memories</button>
+            <button class="quick-prompt" data-prompt="Help me brainstorm a clean architecture for a side project.">Brainstorm a project</button>
+            <button class="quick-prompt" data-prompt="Summarize what we should focus on today and help me plan my tasks.">Plan my day</button>
+            <button class="quick-prompt" data-prompt="Write a concise Python script that parses a JSON log file and groups errors.">Write Python code</button>
+          </div>
+        </div>
+        <div id="messages-list" class="messages-list"></div>
+      </section>
+
+      <!-- Composer -->
+      <footer class="composer-wrap">
+        <div class="composer-toolbar">
+          <button id="regen-btn" class="text-btn hidden">↻ Regenerate</button>
+          <button id="extract-mem-btn" class="text-btn hidden">+ Extract memories</button>
+          <button id="export-chat-btn" class="text-btn hidden">↓ Export MD</button>
+          <span id="stream-status" class="stream-status"></span>
+        </div>
+        <form id="composer-form" class="composer-box">
+          <textarea
+            id="composer-input"
+            rows="1"
+            placeholder="Message your private assistant... (Enter to send, Shift+Enter for new line)"
+          ></textarea>
+          <div class="composer-actions">
+            <button id="stop-stream-btn" type="button" class="btn-danger small hidden">Stop</button>
+            <button id="send-btn" type="submit" class="btn-primary small">Send</button>
+          </div>
+        </form>
+        <div class="composer-hint">
+          Protected single-user session · Auto-off when all tabs close · Chats saved in MongoDB Atlas
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- MEMORIES MODAL -->
+  <div id="memories-modal" class="modal-backdrop hidden">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <div>
+          <h3>Long-Term Memories</h3>
+          <p class="modal-sub">Facts saved from your conversations and injected into future chats.</p>
+        </div>
+        <button class="icon-btn modal-close" data-close="memories-modal" aria-label="Close">×</button>
+      </div>
+
+      <div class="modal-controls-row">
+        <input id="memory-search" type="search" placeholder="Search memories..." />
+        <button id="modal-extract-btn" class="btn-secondary small">Extract from current chat</button>
+      </div>
+
+      <form id="add-memory-form" class="add-memory-form">
+        <input id="new-memory-content" type="text" placeholder="Add a memory (e.g., 'My name is Alex and I build SaaS apps in Python.')" required />
+        <select id="new-memory-category">
+          <option value="profile">Profile</option>
+          <option value="preference">Preference</option>
+          <option value="project">Project</option>
+          <option value="goal">Goal</option>
+          <option value="fact">Fact</option>
+          <option value="general" selected>General</option>
+        </select>
+        <select id="new-memory-importance" title="Importance (1-5)">
+          <option value="5">★ 5</option>
+          <option value="4">★ 4</option>
+          <option value="3" selected>★ 3</option>
+          <option value="2">★ 2</option>
+          <option value="1">★ 1</option>
+        </select>
+        <button type="submit" class="btn-primary small">Add</button>
+      </form>
+
+      <div id="memories-list" class="memories-list"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Settings</h3>
+          <p class="modal-sub">Model parameters, memory behavior, and Kaggle auto-sleep.</p>
+        </div>
+        <button class="icon-btn modal-close" data-close="settings-modal" aria-label="Close">×</button>
+      </div>
+
+      <form id="settings-form" class="settings-form">
+        <label>
+          <span>Default Ollama Model</span>
+          <input id="pref-model" type="text" list="model-presets" />
+          <datalist id="model-presets">
+            <option value="kiwi_kiwi/Qwen3.8-abliterated-27b:q4k">T4 x2 recommended (~19 GB)</option>
+            <option value="kiwi_kiwi/Qwen3.8-abliterated-27b:q3k">Smaller 27B (~14 GB)</option>
+            <option value="kiwi_kiwi/qwen3.8-abliterated-9b:q4k">Fast / P100 (~5.8 GB)</option>
+          </datalist>
+        </label>
+
+        <label>
+          <span>Default System Prompt</span>
+          <textarea id="pref-system-prompt" rows="3"></textarea>
+        </label>
+
+        <div class="grid-3">
+          <label>
+            <span>Temperature</span>
+            <input id="pref-temperature" type="number" step="0.05" min="0" max="2" />
+          </label>
+          <label>
+            <span>Top P</span>
+            <input id="pref-top-p" type="number" step="0.05" min="0.05" max="1" />
+          </label>
+          <label>
+            <span>Context (num_ctx)</span>
+            <input id="pref-num-ctx" type="number" step="1024" min="1024" max="65536" />
+          </label>
+        </div>
+
+        <label>
+          <span>Tab-close shutdown grace period (seconds)</span>
+          <input id="pref-grace" type="number" min="15" max="900" step="15" />
+        </label>
+
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <input id="pref-auto-start" type="checkbox" />
+            <span>Auto-start Kaggle GPU after signing in</span>
+          </label>
+          <label class="toggle-row">
+            <input id="pref-memory-enabled" type="checkbox" />
+            <span>Use long-term memories &amp; past chat context</span>
+          </label>
+          <label class="toggle-row">
+            <input id="pref-auto-extract" type="checkbox" />
+            <span>Automatically extract new memories after chats</span>
+          </label>
+          <label class="toggle-row">
+            <input id="pref-show-thinking" type="checkbox" />
+            <span>Show collapsible &lt;think&gt; reasoning blocks</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary modal-close" data-close="settings-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Save settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

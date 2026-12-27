@@ -1,0 +1,18 @@
+{
+  "id": "your-kaggle-username/uncensored-ai-worker",
+  "title": "UncensoredAI Worker",
+  "code_file": "worker.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "your-kaggle-username/uncensored-ai-secrets"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
